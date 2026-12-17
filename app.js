@@ -164,6 +164,8 @@ async function startCouple() {
     if (S.tab === 'notes') renderTab();
   }, () => {}));
   subRsvps();
+  subLink();
+  S.vsubs.push(() => { if (linkUnsub) { linkUnsub(); linkUnsub = null; } });
   renderTab();
 }
 
@@ -189,6 +191,19 @@ function subRsvps() {
     if (S.tab === 'rsvp') renderTab();
   }, () => {});
   S.vsubs.push(() => { if (rsvpUnsub) { rsvpUnsub(); rsvpUnsub = null; } });
+}
+
+let linkUnsub = null;
+// حالة اللينك لحظية: لو الأدمن قفل أو فتح، بتتحدّث عند العروسين من غير ما يعملوا Refresh
+function subLink() {
+  if (linkUnsub) { linkUnsub(); linkUnsub = null; }
+  if (!S.w?.linkId) return;
+  linkUnsub = onSnapshot(doc(db, 'links', S.w.linkId), snap => {
+    if (!snap.exists()) return;
+    S.link = snap.data();
+    const el = $('#linkcard');
+    if (S.tab === 'wedding' && el) { el.innerHTML = linkCardHTML(); bindLink(); }
+  }, () => {});
 }
 
 function badges() {
@@ -219,7 +234,7 @@ function weddingHTML() {
    <label>صورة دعوة الفرح<input type="file" name="inv" accept="image/*"></label>
    <img class="invite" id="invprev" ${w.invitationUrl ? `src="${esc(thumb(w.invitationUrl, 900))}"` : 'hidden'} alt="">
    <button class="btn primary block" type="submit" style="margin-top:12px">حفظ التفاصيل</button><p class="msg" id="wmsg"></p></form>
-   ${linkCardHTML()}`;
+   <div id="linkcard">${linkCardHTML()}</div>`;
 }
 
 function linkCardHTML() {
@@ -327,7 +342,7 @@ async function createLink() {
   b.set(doc(db, 'linkSecrets', id), { ownerId: uid, password: pw, proof: lock.proof });
   b.update(doc(db, 'weddings', uid), { linkId: id });
   await b.commit();
-  await loadWedding(); subRsvps();
+  await loadWedding(); subRsvps(); subLink();
 }
 
 function changePw() {
