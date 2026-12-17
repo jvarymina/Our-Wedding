@@ -140,7 +140,7 @@ function postUI(started) {
     try {
       const keyOf = x => `${x.name}|${x.size}|${x.lastModified}`;
       const todo = files.filter(x => !sentKeys.has(keyOf(x)));
-      const CH = 12, total = files.length, sentIds = [];
+      const CH = 6, total = files.length, sentIds = [];
       const groups = []; for (let i = 0; i < todo.length; i += CH) groups.push(todo.slice(i, i + CH));
       if (!groups.length && !msgSent) groups.push([]);
       let done = total - todo.length;
