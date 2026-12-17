@@ -237,8 +237,9 @@ function linkCardHTML() {
    <button class="btn ghost small" id="cpUrl">نسخ اللينك</button><button class="btn ghost small" id="cpPw">نسخ الباسورد</button>
    <a class="btn ghost small" href="${esc(url)}" target="_blank" rel="noopener">معاينة</a></div>
    <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
-   <div class="row between"><span>حالة اللينك: ${l.active ? '<span class="pill ok">شغّال</span>' : '<span class="pill bad">متوقف</span>'}</span><button class="btn ghost small" id="tgActive">${l.active ? 'إيقاف اللينك' : 'تشغيل اللينك'}</button></div>
-   <div class="row between"><span>رفع الصور والتهاني: ${l.uploadsClosed ? '<span class="pill bad">مقفول</span>' : '<span class="pill ok">مفتوح بعد الفرح</span>'}</span><button class="btn ghost small" id="tgUp">${l.uploadsClosed ? 'فتح الرفع' : 'قفل الرفع'}</button></div>
+   <div class="row between"><span>حالة اللينك: ${l.adminLocked ? '<span class="pill bad">موقوف من الأدمن</span>' : l.active ? '<span class="pill ok">شغّال</span>' : '<span class="pill bad">متوقف</span>'}</span><button class="btn ghost small" id="tgActive" ${l.adminLocked ? 'disabled' : ''}>${l.active ? 'إيقاف اللينك' : 'تشغيل اللينك'}</button></div>
+   <div class="row between"><span>رفع الصور والتهاني: ${l.adminUploadsLocked ? '<span class="pill bad">مقفول من الأدمن</span>' : l.uploadsClosed ? '<span class="pill bad">مقفول</span>' : '<span class="pill ok">مفتوح بعد الفرح</span>'}</span><button class="btn ghost small" id="tgUp" ${l.adminUploadsLocked ? 'disabled' : ''}>${l.uploadsClosed ? 'فتح الرفع' : 'قفل الرفع'}</button></div>
+   ${l.adminLocked || l.adminUploadsLocked ? '<p class="note">الأدمن مفعّل قفل على اللينك (أو الرفع)، وده ما ينفعش تغيّره من عندك. تواصل مع الأدمن لو محتاج.</p>' : ''}
    <p class="muted">بعد الفرح بأسبوع أو اتنين اقفل الرفع: اللينك هيفضل شغال بس محدش هيقدر يرفع حاجة جديدة.</p>
    <div class="row"><button class="btn ghost small" id="chgPw">🔑 تغيير الباسورد</button></div><p class="msg" id="lmsg"></p></div>`;
 }
@@ -301,11 +302,13 @@ function bindLink() {
   $('#cpUrl').onclick = () => copyText(guestUrl(S.w.linkId));
   $('#cpPw').onclick = () => copyText(S.secret?.password || '');
   $('#tgActive').onclick = async () => {
+    if (S.link.adminLocked) return;
     const on = !S.link.active;
     if (!on && !await confirmBox('إيقاف اللينك هيمنع أي حد من الدخول (تأكيد حضور أو رفع). تكمل؟', 'إيقاف', true)) return;
     await updateDoc(doc(db, 'links', S.w.linkId), { active: on }); S.link.active = on; renderTab();
   };
   $('#tgUp').onclick = async () => {
+    if (S.link.adminUploadsLocked) return;
     const closed = !S.link.uploadsClosed;
     if (closed && !await confirmBox('بعد قفل الرفع محدش هيقدر يبعت صور أو رسائل جديدة. اللي اتبعت قبل كده هيفضل موجود. تكمل؟', 'قفل الرفع', true)) return;
     await updateDoc(doc(db, 'links', S.w.linkId), { uploadsClosed: closed }); S.link.uploadsClosed = closed; renderTab();
@@ -550,7 +553,8 @@ async function adminUser(uid) {
    ${w ? `<div class="card"><h3>تفاصيل الفرح</h3><dl class="kv"><dt>الأسماء</dt><dd>${esc(w.names)}</dd><dt>الموعد</dt><dd>${fmtDate(w.dateTime)}</dd><dt>المكان</dt><dd>${esc(w.place)}</dd>${w.mapUrl ? `<dt>اللوكيشن</dt><dd><a href="${esc(safeUrl(w.mapUrl))}" target="_blank" rel="noopener">فتح الخريطة</a></dd>` : ''}<dt>الترحيب</dt><dd>${esc(w.welcome)}</dd></dl>
      ${w.invitationUrl ? `<img class="invite" style="margin-top:12px;cursor:zoom-in" id="inv" src="${esc(thumb(w.invitationUrl, 900))}" alt="">` : ''}</div>` : '<div class="card"><p class="muted">لسه ما أدخلش تفاصيل فرح.</p></div>'}
    ${link ? `<div class="card"><h3>اللينك</h3><div class="code">${esc(url)}</div><p class="muted" style="margin:10px 0 4px">الباسورد:</p><div class="code">${esc(sec?.password || '—')}</div>
-     <p>الحالة: ${link.active ? '<span class="pill ok">شغّال</span>' : '<span class="pill bad">متوقف</span>'} · الرفع: ${link.uploadsClosed ? '<span class="pill bad">مقفول</span>' : '<span class="pill ok">مفتوح</span>'}</p>
+     <p>الحالة: ${link.adminLocked ? '<span class="pill bad">موقوف من الأدمن</span>' : link.active ? '<span class="pill ok">شغّال</span>' : '<span class="pill bad">متوقف (من العروسين)</span>'} · الرفع: ${link.adminUploadsLocked ? '<span class="pill bad">مقفول من الأدمن</span>' : link.uploadsClosed ? '<span class="pill bad">مقفول (من العروسين)</span>' : '<span class="pill ok">مفتوح</span>'}</p>
+     <div class="row"><button class="btn ${link.adminLocked ? 'primary' : 'danger'} small" id="admLock">${link.adminLocked ? '🔓 إلغاء إيقاف الأدمن للينك' : '🔒 إيقاف اللينك (أدمن)'}</button><button class="btn ${link.adminUploadsLocked ? 'primary' : 'danger'} small" id="admUp">${link.adminUploadsLocked ? '🔓 فتح الرفع (أدمن)' : '🔒 قفل الرفع (أدمن)'}</button></div>
      <div class="row"><a class="btn ghost small" href="${esc(url)}" target="_blank" rel="noopener">فتح صفحة الضيوف</a><button class="btn ghost small" id="cpl">نسخ اللينك</button></div></div>
      <div class="card"><h3>الحضور</h3>${rsvpMini(rs)}</div>
      <h3>الصور والتهاني</h3><div id="wallbox"></div>` : ''}`;
@@ -567,6 +571,20 @@ async function adminUser(uid) {
   };
   const inv = $('#inv'); if (inv) inv.onclick = () => lightbox(w.invitationUrl);
   const cpl = $('#cpl'); if (cpl) cpl.onclick = () => copyText(url);
+  const adminToggle = (btnId, field, askOn, askOff, noteOn, noteOff) => {
+    const b = $(btnId); if (!b) return;
+    b.onclick = async () => {
+      const on = !link[field];
+      if (!await confirmBox(on ? askOn : askOff, on ? 'تأكيد' : 'إلغاء القفل', on)) return;
+      try {
+        await updateDoc(doc(db, 'links', w.linkId), { [field]: on });
+        try { await sendNote(uid, on ? noteOn : noteOff); } catch (e) {}
+        toast('تم ✓'); adminUser(uid);
+      } catch (e) { toast('تعذّر التنفيذ', 'err'); }
+    };
+  };
+  adminToggle('#admLock', 'adminLocked', 'إيقاف اللينك: محدش هيقدر يدخله، والعروسين ما يقدروش يشغّلوه تاني. تكمل؟', 'إلغاء إيقاف الأدمن للينك؟', 'الأدمن أوقف لينك الضيوف الخاص بكم.', 'الأدمن أعاد تشغيل لينك الضيوف.');
+  adminToggle('#admUp', 'adminUploadsLocked', 'قفل الرفع: محدش هيقدر يبعت صور أو رسائل جديدة، والعروسين ما يقدروش يفتحوه تاني. تكمل؟', 'فتح الرفع تاني؟', 'الأدمن قفل رفع الصور والتهاني على لينك الضيوف.', 'الأدمن فتح رفع الصور والتهاني تاني.');
   if (link) mountWall($('#wallbox'), w.linkId, { canReply: false, canDelete: true });
 }
 
