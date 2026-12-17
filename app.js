@@ -19,8 +19,6 @@ mountInstall($('#install'));
 const cfgOk = !String(window.APP_CONFIG?.firebase?.apiKey || 'PASTE').startsWith('PASTE');
 if (!cfgOk) {
   $app.innerHTML = '<div class="wrap"><div class="card"><h2>⚙️ الإعدادات ناقصة</h2><p>افتح ملف <b dir="ltr">config.js</b> والصق بيانات Firebase (الدليل بيشرح الخطوات).</p></div></div>';
-} else {
-  main();
 }
 
 /* ====================== الحالة ====================== */
@@ -577,3 +575,6 @@ function rsvpMini(list) {
   const yes = list.filter(r => r.status === 'yes');
   return `<p>جاي: <b>${yes.reduce((a, r) => a + (r.count || 1), 0)}</b> شخص (${yes.length} رد) · مش جاي: <b>${list.length - yes.length}</b></p><ul class="list">${list.map(r => `<li><b>${esc(r.name)}</b> ${r.status === 'yes' ? '<span class="pill ok">جاي</span>' : '<span class="pill bad">مش جاي</span>'}${r.excuse ? `<div class="muted">${esc(r.excuse)}</div>` : ''}</li>`).join('')}</ul>`;
 }
+
+// تشغيل الموقع بعد ما كل التعريفات فوق تتحمّل
+if (cfgOk) main();
