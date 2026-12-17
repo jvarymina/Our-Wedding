@@ -1,0 +1,146 @@
+rules_version = '2';
+
+// قواعد الأمان لمشروع Our Wedding
+// انسخها كلها في: Firebase Console > Firestore Database > Rules > Publish
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function hasProf() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function prof() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function isApproved() { return hasProf() && prof().approved == true; }
+    function isAdmin() { return isApproved() && prof().role == 'admin'; }
+
+    function linkDoc(id) { return get(/databases/$(database)/documents/links/$(id)).data; }
+    function secretDoc(id) { return get(/databases/$(database)/documents/linkSecrets/$(id)).data; }
+    function isLinkOwner(id) { return signedIn() && linkDoc(id).ownerId == request.auth.uid; }
+    function linkLive(id) { return linkDoc(id).active == true; }
+    // رفع الصور: اللينك شغال + مش مقفول + بعد ميعاد الفرح
+    function postsOpen(id) {
+      return linkLive(id) && linkDoc(id).uploadsClosed == false && request.time >= linkDoc(id).dateTime;
+    }
+    // إثبات إن الضيف يعرف الباسورد
+    function proofOk(id) {
+      return request.resource.data.proof is string
+        && request.resource.data.proof == secretDoc(id).proof;
+    }
+    function okName(v) { return v is string && v.size() >= 1 && v.size() <= 60; }
+    function okKey(v) { return v is string && v.size() >= 8 && v.size() <= 40; }
+
+    // ---------- الحسابات ----------
+    match /users/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'approved', 'createdAt'])
+        && request.resource.data.role == 'couple'
+        && request.resource.data.approved == false
+        && okName(request.resource.data.name);
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']));
+      allow delete: if isAdmin();
+
+      // ---------- الإشعارات ----------
+      match /notifications/{nid} {
+        allow read, delete: if signedIn() && request.auth.uid == uid;
+        allow update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+        allow create: if (isAdmin()
+              && request.resource.data.keys().hasOnly(['type', 'text', 'from', 'createdAt', 'read'])
+              && request.resource.data.type == 'admin'
+              && request.resource.data.text is string
+              && request.resource.data.text.size() <= 1000
+              && request.resource.data.createdAt == request.time)
+          || (request.resource.data.keys().hasOnly(['type', 'text', 'linkId', 'proof', 'createdAt', 'read'])
+              && request.resource.data.type in ['rsvp', 'post']
+              && request.resource.data.text is string
+              && request.resource.data.text.size() <= 300
+              && request.resource.data.read == false
+              && request.resource.data.createdAt == request.time
+              && request.resource.data.linkId is string
+              && linkDoc(request.resource.data.linkId).ownerId == uid
+              && request.resource.data.proof == secretDoc(request.resource.data.linkId).proof);
+      }
+    }
+
+    // ---------- بيانات الفرح (خاصة بالعروسين) ----------
+    match /weddings/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, update: if isApproved() && request.auth.uid == uid;
+      allow delete: if isAdmin();
+    }
+
+    // ---------- اللينك (بيانات عامة للضيوف) ----------
+    match /links/{linkId} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create: if isApproved() && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isApproved() && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if isAdmin();
+
+      // تأكيدات الحضور (الضيف يضيف بس، مفيش تعديل)
+      match /rsvps/{id} {
+        allow create: if linkLive(linkId) && proofOk(linkId)
+          && request.resource.data.keys().hasOnly(['name', 'status', 'excuse', 'count', 'gk', 'proof', 'createdAt'])
+          && okName(request.resource.data.name)
+          && request.resource.data.status in ['yes', 'no']
+          && request.resource.data.excuse is string && request.resource.data.excuse.size() <= 300
+          && request.resource.data.count is int && request.resource.data.count >= 0 && request.resource.data.count <= 30
+          && okKey(request.resource.data.gk)
+          && request.resource.data.createdAt == request.time;
+        allow read: if isLinkOwner(linkId) || isAdmin();
+        allow update: if false;
+        allow delete: if isAdmin();
+      }
+
+      // الصور والتهاني (الضيف يضيف بس، مفيش تعديل ولا حذف)
+      match /posts/{id} {
+        allow create: if postsOpen(linkId) && proofOk(linkId)
+          && request.resource.data.keys().hasOnly(['name', 'message', 'photos', 'gk', 'proof', 'createdAt'])
+          && okName(request.resource.data.name)
+          && request.resource.data.message is string && request.resource.data.message.size() <= 1500
+          && request.resource.data.photos is list && request.resource.data.photos.size() <= 40
+          && (request.resource.data.message.size() > 0 || request.resource.data.photos.size() > 0)
+          && okKey(request.resource.data.gk)
+          && request.resource.data.createdAt == request.time;
+        allow read: if isLinkOwner(linkId) || isAdmin();
+        allow update: if false;
+        allow delete: if isAdmin();
+      }
+
+      // الصور الكاملة (نص base64 مضغوط). الضيف يضيف بس، والأدمن يحذف
+      match /photos/{id} {
+        allow create: if postsOpen(linkId) && proofOk(linkId)
+          && request.resource.data.keys().hasOnly(['d', 'gk', 'proof', 'createdAt'])
+          && request.resource.data.d is string && request.resource.data.d.size() <= 800000
+          && okKey(request.resource.data.gk)
+          && request.resource.data.createdAt == request.time;
+        allow read: if isLinkOwner(linkId) || isAdmin();
+        allow update: if false;
+        allow delete: if isAdmin();
+      }
+
+      // ردود العروسين (الضيف بيقرأ رده بالـ id العشوائي بس)
+      match /replies/{id} {
+        allow get: if true;
+        allow list: if isLinkOwner(linkId) || isAdmin();
+        allow create, update: if isLinkOwner(linkId)
+          && request.resource.data.keys().hasOnly(['text', 'from', 'createdAt'])
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000;
+        allow delete: if isAdmin();
+      }
+    }
+
+    // ---------- أسرار اللينك (الباسورد) ----------
+    match /linkSecrets/{linkId} {
+      allow read: if signedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isApproved() && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isApproved() && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if isAdmin();
+    }
+  }
+}
