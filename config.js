@@ -1,4 +1,4 @@
-
+/* إعدادات Our Wedding - بيانات Firebase */
 window.APP_CONFIG = {
   firebase: {
     apiKey: "AIzaSyCGagOALlxOq4qq6jP3xzdH06sTjSgjYrQ",
