@@ -29,7 +29,7 @@ async function boot() {
     link = s.data();
   } catch (e) { console.error(e); return msgView('📡', 'تعذّر التحميل', 'اتأكد من الإنترنت وجرّب تاني.'); }
   document.title = `${link.names} - دعوة فرح`;
-  if (!link.active) return msgView('🔒', 'اللينك متوقف', 'صاحب الدعوة أوقف اللينك ده.');
+  if (!link.active || link.adminLocked) return msgView('🔒', 'اللينك متوقف', 'صاحب الدعوة أوقف اللينك ده.');
   const saved = ls.get('pw');
   if (saved) { proof = await openLock(saved, link); if (!proof) ls.del('pw'); }
   if (!proof) return pwView();
@@ -116,7 +116,7 @@ const sentKeys = new Set(); let msgSent = false, notified = false;
 function postUI(started) {
   const c = $('#postcard');
   if (!started) { c.innerHTML = `<h2>📸 الصور والتهاني</h2><p class="muted">هتقدر ترفع صورك وتكتب تهنئتك بعد بداية الفرح (${fmtDate(link.dateTime)}). ارجع لنفس اللينك وقتها.</p>`; return; }
-  if (link.uploadsClosed) { c.innerHTML = '<h2>📸 الصور والتهاني</h2><p class="muted">باب رفع الصور اتقفل، شكراً ليك ♥</p>'; return; }
+  if (link.uploadsClosed || link.adminUploadsLocked) { c.innerHTML = '<h2>📸 الصور والتهاني</h2><p class="muted">باب رفع الصور اتقفل، شكراً ليك ♥</p>'; return; }
   c.innerHTML = `<h2>📸 شاركنا صورك وتهنئتك</h2>
    <form id="pf"><label>اختار الصور (أي عدد)<input type="file" name="f" accept="image/*" multiple></label>
    <div class="previews" id="pv"></div>
