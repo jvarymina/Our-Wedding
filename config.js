@@ -1,14 +1,8 @@
-/* ============================================================
-   إعدادات Our Wedding
-   الصق هنا بيانات Firebase بس (الدليل بيشرح فين تلاقيها)
-   ============================================================ */
-window.APP_CONFIG = {
-  firebase: {
-    apiKey: "PASTE_HERE",
-    authDomain: "PASTE_HERE",
-    projectId: "PASTE_HERE",
-    storageBucket: "PASTE_HERE",
-    messagingSenderId: "PASTE_HERE",
-    appId: "PASTE_HERE"
-  }
+const firebaseConfig = {
+  apiKey: "AIzaSyCGagOALlxOq4qq6jP3xzdH06sTjSgjYrQ",
+  authDomain: "our-wedding-73b0f.firebaseapp.com",
+  projectId: "our-wedding-73b0f",
+  storageBucket: "our-wedding-73b0f.firebasestorage.app",
+  messagingSenderId: "854668959172",
+  appId: "1:854668959172:web:09c25c71ad8effafb71891"
 };
