@@ -545,6 +545,34 @@ async function broadcast() {
   } catch (e) { toast('تعذّر الإرسال', 'err'); }
 }
 
+// مسح كل الوثائق في collection على دفعات
+async function wipeCollection(colRef) {
+  for (;;) {
+    const snap = await getDocs(query(colRef, limit(300)));
+    if (snap.empty) break;
+    const b = writeBatch(db);
+    snap.docs.forEach(d => b.delete(d.ref));
+    await b.commit();
+    if (snap.size < 300) break;
+  }
+}
+
+// حذف حساب كامل: الفرح واللينك والصور والردود والإشعارات والحساب نفسه
+async function deleteAccount(uid) {
+  const ws = await getDoc(doc(db, 'weddings', uid));
+  const linkId = ws.exists() ? ws.data().linkId : null;
+  if (linkId) {
+    for (const c of ['rsvps', 'posts', 'photos', 'replies']) await wipeCollection(collection(db, 'links', linkId, c));
+    const b = writeBatch(db);
+    b.delete(doc(db, 'links', linkId)); b.delete(doc(db, 'linkSecrets', linkId));
+    await b.commit();
+  }
+  await wipeCollection(collection(db, 'users', uid, 'notifications'));
+  const b2 = writeBatch(db);
+  b2.delete(doc(db, 'weddings', uid)); b2.delete(doc(db, 'users', uid));
+  await b2.commit();
+}
+
 async function adminUser(uid) {
   const u = S.users.find(x => x.id === uid);
   const el = $('#tab');
@@ -564,7 +592,7 @@ async function adminUser(uid) {
   el.innerHTML = `<button class="btn ghost small" id="back">← رجوع</button>
    <div class="card" style="margin-top:12px"><h2>${esc(u?.name)} ${u?.approved ? '<span class="pill ok">مفعّل</span>' : '<span class="pill warn">في الانتظار</span>'}</h2>
     <p class="muted" dir="ltr" style="text-align:right">${esc(u?.email)}</p>
-    <div class="row">${u && u.id !== S.user.uid ? `<button class="btn ${u.approved ? 'ghost' : 'primary'} small" id="ap">${u.approved ? 'إيقاف الحساب' : 'موافقة'}</button>` : ''}<button class="btn gold small" id="msgb">✉️ إرسال رسالة</button></div></div>
+    <div class="row">${u && u.id !== S.user.uid ? `<button class="btn ${u.approved ? 'ghost' : 'primary'} small" id="ap">${u.approved ? 'إيقاف الحساب' : 'موافقة'}</button>` : ''}<button class="btn gold small" id="msgb">✉️ إرسال رسالة</button>${u && u.id !== S.user.uid && u.role !== 'admin' ? '<button class="btn danger small" id="delAcc">🗑 حذف الحساب</button>' : ''}</div></div>
    ${w ? `<div class="card"><h3>تفاصيل الفرح</h3><dl class="kv"><dt>الأسماء</dt><dd>${esc(w.names)}</dd><dt>الموعد</dt><dd>${fmtDate(w.dateTime)}</dd><dt>المكان</dt><dd>${esc(w.place)}</dd>${w.mapUrl ? `<dt>اللوكيشن</dt><dd><a href="${esc(safeUrl(w.mapUrl))}" target="_blank" rel="noopener">فتح الخريطة</a></dd>` : ''}<dt>الترحيب</dt><dd>${esc(w.welcome)}</dd></dl>
      ${w.invitationUrl ? `<img class="invite" style="margin-top:12px;cursor:zoom-in" id="inv" src="${esc(thumb(w.invitationUrl, 900))}" alt="">` : ''}</div>` : '<div class="card"><p class="muted">لسه ما أدخلش تفاصيل فرح.</p></div>'}
    ${link ? `<div class="card"><h3>اللينك</h3><div class="code">${esc(url)}</div><p class="muted" style="margin:10px 0 4px">الباسورد:</p><div class="code">${esc(sec?.password || '—')}</div>
@@ -583,6 +611,19 @@ async function adminUser(uid) {
     const t = await askText(`رسالة إلى ${u?.name}`, '', 'اكتب الرسالة…', true);
     if (!t) return;
     try { await sendNote(uid, t); toast('تم الإرسال ✓'); } catch (e) { toast('تعذّر الإرسال', 'err'); }
+  };
+  const delAcc = $('#delAcc');
+  if (delAcc) delAcc.onclick = async () => {
+    if (!await confirmBox(`هيتمسح حساب «${u.name}» نهائياً: بيانات الفرح واللينك وكل الصور والتهاني والردود والإشعارات. ومش هينفع يتسترجع. تكمل؟`, 'متابعة', true)) return;
+    const typed = await askText('للتأكيد اكتب اسم الحساب بالظبط', '', u.name);
+    if (typed !== u.name) { if (typed !== null) toast('الاسم مش مطابق، اتلغى الحذف', 'err'); return; }
+    delAcc.disabled = true; toast('جاري الحذف… استنى لحظات');
+    try {
+      await deleteAccount(uid);
+      S.users = S.users.filter(x => x.id !== uid);
+      S.admin = { view: 'list', uid: null }; renderAdmin();
+      modal('<h3>تم حذف الحساب ✓</h3><p>اتمسحت كل بيانات الحساب من الموقع.</p><p class="muted">ملحوظة: بيانات الدخول (الإيميل وكلمة السر) بتفضل في Firebase Authentication، وفرصة صاحب الحساب إنه يسجّل دخول تاني بيظهر كحساب جديد في الانتظار. لو عايز تمسحها نهائياً: Firebase Console ← Authentication ← Users ← ⋮ ← Delete account.</p><button class="btn primary" onclick="this.closest(\'.overlay\').remove()">تمام</button>');
+    } catch (e) { console.error(e); toast('تعذّر الحذف: ' + (e.code || e.message), 'err'); delAcc.disabled = false; }
   };
   const inv = $('#inv'); if (inv) inv.onclick = () => lightbox(w.invitationUrl);
   const cpl = $('#cpl'); if (cpl) cpl.onclick = () => copyText(url);
