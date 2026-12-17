@@ -13,13 +13,22 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 <script>try{var t=localStorage.getItem('ow-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
 <div id="install"></div>
 <div id="app"><div class="splash">جاري التحميل…</div></div>
-<script src="config.js"></script>
-<script type="module" src="app.js"></script>
+<script>
+/* كاشف أخطاء: لو الصفحة وقفت أكتر من 8 ثواني بيظهر السبب */
+(function(){var errs=[];function add(m){errs.push(String(m))}
+addEventListener('error',function(e){add(e.message||(e.target&&e.target.src)||'error')},true);
+addEventListener('unhandledrejection',function(e){add(e.reason&&(e.reason.message||e.reason))});
+setTimeout(function(){var a=document.getElementById('app');if(a&&a.querySelector('.splash')){
+a.innerHTML='<div style="padding:20px;font-family:sans-serif;direction:rtl"><h3>⚠️ الصفحة وقفت أثناء التحميل</h3><p>نسخة الملفات: v3</p><p dir="ltr" style="color:#b3261e;word-break:break-all">'+(errs.join(' | ')||'no error captured')+'</p><button id="rs" style="padding:12px 18px;font-size:16px">🔄 مسح الكاش وإعادة التحميل</button></div>';
+document.getElementById('rs').onclick=function(){var p=[];if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(r){return Promise.all(r.map(function(x){return x.unregister()}))}));if(window.caches)p.push(caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x)}))}));Promise.all(p).then(function(){location.reload()})}}},8000);})();
+</script>
+<script src="config.js?v=3"></script>
+<script type="module" src="app.js?v=3"></script>
 </body>
 </html>
