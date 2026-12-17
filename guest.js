@@ -16,8 +16,6 @@ const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
 let link = null, proof = null, name = '';
 const gk = (() => { let k = ls.get('gk'); if (!k) { k = rid(24); ls.set('gk', k); } return k; })();
 
-if (!String(window.APP_CONFIG?.firebase?.apiKey || 'PASTE').startsWith('PASTE')) boot();
-else msgView('⚙️', 'الإعدادات ناقصة', 'صاحب الموقع لسه ما ربطش Firebase.');
 
 function msgView(icon, title, text) {
   $app.innerHTML = `<main class="wrap"><div class="brand"><div class="logo">${icon}</div><h1 style="font-size:1.4rem">${esc(title)}</h1><p>${esc(text)}</p></div></main>`;
@@ -192,3 +190,7 @@ async function loadSent() {
   }));
   box.innerHTML = `<div class="card"><h3>اللي أرسلته</h3><ul class="list">${rows.map(p => `<li><div class="muted">${fmtShort(p.t)} · ${p.n ? p.n + ' صورة' : ''}</div>${p.preview ? `<div>${esc(p.preview)}</div>` : ''}${p.r ? `<div class="rbox">💬 <b>رد العروسين:</b> ${esc(p.r.text)}</div>` : ''}</li>`).join('')}</ul></div>`;
 }
+
+// تشغيل الصفحة بعد ما كل التعريفات فوق تتحمّل
+if (!String(window.APP_CONFIG?.firebase?.apiKey || 'PASTE').startsWith('PASTE')) boot();
+else msgView('⚙️', 'الإعدادات ناقصة', 'صاحب الموقع لسه ما ربطش Firebase.');
