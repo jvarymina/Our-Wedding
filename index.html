@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -14,8 +15,42 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
-<script>try{var t=localStorage.getItem('ow-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t}catch(e){}</script>
+
+<script>
+try {
+  var t = localStorage.getItem('ow-theme') ||
+    (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  document.documentElement.dataset.theme = t;
+} catch(e) {}
+
+window.addEventListener('error', function(e) {
+  showError('JavaScript Error', e.message || 'Unknown error', e.filename, e.lineno);
+});
+
+window.addEventListener('unhandledrejection', function(e) {
+  var reason = e.reason;
+  showError(
+    'Promise Error',
+    reason && (reason.stack || reason.message) || String(reason)
+  );
+});
+
+function showError(title, message, file, line) {
+  var app = document.getElementById('app');
+  if (!app) return;
+
+  app.innerHTML = `
+    <div style="direction:ltr;text-align:left;padding:20px;margin:20px auto;max-width:700px;background:#fff0f0;color:#8b0000;border:1px solid #d88;border-radius:12px;overflow-wrap:anywhere;font-family:monospace">
+      <h3>${title}</h3>
+      <pre style="white-space:pre-wrap">${String(message || '')}</pre>
+      <p>${String(file || '')}</p>
+      <p>Line: ${String(line || '')}</p>
+    </div>
+  `;
+}
+</script>
 </head>
+
 <body>
 <div id="install"></div>
 <div id="app"><div class="splash">جاري التحميل…</div></div>
